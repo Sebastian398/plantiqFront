@@ -1,0 +1,242 @@
+import 'dart:convert';
+import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+
+// Modelo User para mapear JSON recibido de la API
+class User {
+  final String firstName;
+  final String lastName;
+  final String telefono;
+  final String email;
+
+  User({
+    required this.firstName,
+    required this.lastName,
+    required this.telefono,
+    required this.email,
+  });
+
+  factory User.fromJson(Map<String, dynamic> json) {
+    return User(
+      firstName: json['first_name'] ?? '',
+      lastName: json['last_name'] ?? '',
+      telefono: json['telefono'] ?? '',
+      email: json['email'] ?? '',
+    );
+  }
+}
+
+class ApiService {
+  static const String baseUrl = 'http://localhost:8000/';
+
+  static Future<User> getCurrentUser([String? token]) async {
+    final headers = <String, String>{"Content-Type": "application/json"};
+
+    if (token != null && token.isNotEmpty) {
+      headers["Authorization"] = "Bearer $token";
+    }
+
+    final response = await http.get(
+      Uri.parse('$baseUrl/api/usuario-actual1/'),
+      headers: headers,
+    );
+
+    if (response.statusCode == 200) {
+      return User.fromJson(jsonDecode(response.body));
+    } else {
+      throw Exception('Error al cargar datos del usuario');
+    }
+  }
+}
+
+class ProfileTab extends StatelessWidget {
+  final String? token;
+  const ProfileTab({super.key, this.token});
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+
+    return FutureBuilder<User>(
+      future: ApiService.getCurrentUser(token),
+      builder: (context, snapshot) {
+        Widget userInfoSection;
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          userInfoSection = const Center(child: CircularProgressIndicator());
+        } else if (snapshot.hasError) {
+          userInfoSection = Center(
+            child: Text('Error al cargar datos del usuario: ${snapshot.error}'),
+          );
+        } else if (!snapshot.hasData) {
+          userInfoSection = const Center(
+            child: Text('No se encontraron datos'),
+          );
+        } else {
+          User user = snapshot.data!;
+          userInfoSection = Column(
+            children: [
+              CircleAvatar(
+                radius: 110,
+                backgroundColor: colors.surface,
+                backgroundImage: const AssetImage('assets/icon/profile.png'),
+              ),
+              const SizedBox(height: 20),
+              Text('Nombre', style: Theme.of(context).textTheme.bodyLarge),
+              Text(
+                user.firstName,
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+              const SizedBox(height: 10),
+              Text('Apellido', style: Theme.of(context).textTheme.bodyLarge),
+              Text(
+                user.lastName,
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+              const SizedBox(height: 10),
+              Text(
+                'Teléfono de contacto',
+                style: Theme.of(context).textTheme.bodyLarge,
+              ),
+              Text(
+                user.telefono,
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+              const SizedBox(height: 10),
+              Text(
+                'Correo Electrónico',
+                style: Theme.of(context).textTheme.bodyLarge,
+              ),
+              Text(
+                user.email,
+                style: Theme.of(context).textTheme.bodyMedium,
+                textAlign: TextAlign.center,
+              ),
+            ],
+          );
+        }
+
+        return Padding(
+          padding: const EdgeInsets.all(20.0),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Columna principal (izquierda)
+              Expanded(
+                flex: 3,
+                child: Column(
+                  children: [
+                    // Información de la finca (sin cambios)
+                    Expanded(
+                      flex: 1, // mismo tamaño que la sección de mapa
+                      child: Container(
+                        padding: const EdgeInsets.all(20),
+                        margin: const EdgeInsets.only(bottom: 20),
+                        width: double.infinity,
+                        decoration: BoxDecoration(
+                          color: colors.surface,
+                          borderRadius: BorderRadius.circular(15),
+                        ),
+                        child: SingleChildScrollView(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Icon(
+                                Icons.maps_home_work_sharp,
+                                color: colors.onSurface,
+                                size: 50,
+                              ),
+                              const SizedBox(height: 20),
+                              Text(
+                                'Nombre de la finca o predio:',
+                                style: Theme.of(context).textTheme.bodyMedium,
+                              ),
+                              const SizedBox(height: 30),
+                              Text(
+                                'Dirección de la finca:',
+                                style: Theme.of(context).textTheme.bodyMedium,
+                              ),
+                              const SizedBox(height: 30),
+                              Text(
+                                'Información o presentación:',
+                                style: Theme.of(context).textTheme.bodyMedium,
+                              ),
+                              const SizedBox(height: 30),
+                              Text(
+                                'Zonas configuradas:',
+                                style: Theme.of(context).textTheme.bodyMedium,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+
+                    // Sección de mapa
+                    Expanded(
+                      flex: 1,
+                      child: Container(
+                        padding: const EdgeInsets.all(20),
+                        width: double.infinity,
+                        decoration: BoxDecoration(
+                          color: colors.surface,
+                          borderRadius: BorderRadius.circular(15),
+                        ),
+                        child: SingleChildScrollView(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Ubicación de la finca o predio',
+                                style: Theme.of(context).textTheme.titleLarge,
+                              ),
+                              const SizedBox(height: 15),
+                              Center(
+                                child: Container(
+                                  decoration: BoxDecoration(
+                                    color: colors.surface,
+                                    borderRadius: BorderRadius.circular(15),
+                                  ),
+                                  child: ClipRRect(
+                                    borderRadius: BorderRadius.circular(15),
+                                    child: Image.asset(
+                                      'assets/icon/finca.png',
+                                      fit: BoxFit.cover,
+                                      width: double.infinity,
+                                      height: 220,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              const SizedBox(width: 60),
+
+              // Columna lateral derecha con datos dinámicos del usuario
+              Center(
+                child: Expanded(
+                  flex: 2,
+                  child: Container(
+                    padding: const EdgeInsets.all(70),
+                    decoration: BoxDecoration(
+                      color: colors.surface,
+                      borderRadius: BorderRadius.circular(15),
+                    ),
+                    child: SingleChildScrollView(child: userInfoSection),
+                  ),
+                ),
+              ),
+
+              const SizedBox(width: 20),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
