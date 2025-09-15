@@ -2,7 +2,29 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
-// Modelo User para mapear JSON recibido de la API
+class Finca {
+  final String nombre;
+  final String direccion;
+  final String presentacion;
+  final String zonas;
+
+  Finca({
+    required this.nombre,
+    required this.direccion,
+    required this.presentacion,
+    required this.zonas,
+  });
+
+  factory Finca.fromJson(Map<String, dynamic> json) {
+    return Finca(
+      nombre: json['nombre'] ?? '',
+      direccion: json['direccion'] ?? '',
+      presentacion: json['presentacion'] ?? '',
+      zonas: json['zonas'] ?? '',
+    );
+  }
+}
+
 class User {
   final String firstName;
   final String lastName;
@@ -47,31 +69,45 @@ class ApiService {
       throw Exception('Error al cargar datos del usuario');
     }
   }
+
+  // Función para obtener info de finca desde endpoint /api/info_finca/
+  static Future<Finca> getInfoFinca() async {
+    final response = await http.get(Uri.parse('$baseUrl/api/infoFinca/'));
+
+    if (response.statusCode == 200) {
+      return Finca.fromJson(jsonDecode(response.body));
+    } else {
+      throw Exception('Error al cargar datos de la finca');
+    }
+  }
 }
 
 class ProfileTab extends StatelessWidget {
   final String? token;
   const ProfileTab({super.key, this.token});
+
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
 
     return FutureBuilder<User>(
       future: ApiService.getCurrentUser(token),
-      builder: (context, snapshot) {
+      builder: (context, userSnapshot) {
         Widget userInfoSection;
-        if (snapshot.connectionState == ConnectionState.waiting) {
+        if (userSnapshot.connectionState == ConnectionState.waiting) {
           userInfoSection = const Center(child: CircularProgressIndicator());
-        } else if (snapshot.hasError) {
+        } else if (userSnapshot.hasError) {
           userInfoSection = Center(
-            child: Text('Error al cargar datos del usuario: ${snapshot.error}'),
+            child: Text(
+              'Error al cargar datos del usuario: ${userSnapshot.error}',
+            ),
           );
-        } else if (!snapshot.hasData) {
+        } else if (!userSnapshot.hasData) {
           userInfoSection = const Center(
-            child: Text('No se encontraron datos'),
+            child: Text('No se encontraron datos del usuario'),
           );
         } else {
-          User user = snapshot.data!;
+          User user = userSnapshot.data!;
           userInfoSection = Column(
             children: [
               CircleAvatar(
@@ -114,127 +150,176 @@ class ProfileTab extends StatelessWidget {
           );
         }
 
-        return Padding(
-          padding: const EdgeInsets.all(20.0),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Columna principal (izquierda)
-              Expanded(
-                flex: 3,
-                child: Column(
+        return FutureBuilder<Finca>(
+          future: ApiService.getInfoFinca(),
+          builder: (context, fincaSnapshot) {
+            if (fincaSnapshot.connectionState == ConnectionState.waiting) {
+              return const Center(child: CircularProgressIndicator());
+            } else if (fincaSnapshot.hasError) {
+              return Center(
+                child: Text(
+                  'Error al cargar datos de la finca: ${fincaSnapshot.error}',
+                ),
+              );
+            } else if (!fincaSnapshot.hasData) {
+              return const Center(
+                child: Text('No se encontraron datos de la finca'),
+              );
+            } else {
+              Finca finca = fincaSnapshot.data!;
+              return Padding(
+                padding: const EdgeInsets.all(20.0),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Información de la finca (sin cambios)
+                    // Columna principal (izquierda) con datos de finca
                     Expanded(
-                      flex: 1, // mismo tamaño que la sección de mapa
-                      child: Container(
-                        padding: const EdgeInsets.all(20),
-                        margin: const EdgeInsets.only(bottom: 20),
-                        width: double.infinity,
-                        decoration: BoxDecoration(
-                          color: colors.surface,
-                          borderRadius: BorderRadius.circular(15),
-                        ),
-                        child: SingleChildScrollView(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Icon(
-                                Icons.maps_home_work_sharp,
-                                color: colors.onSurface,
-                                size: 50,
+                      flex: 3,
+                      child: Column(
+                        children: [
+                          // Información de la finca con datos dinámicos
+                          Expanded(
+                            flex: 1,
+                            child: Container(
+                              padding: const EdgeInsets.all(20),
+                              margin: const EdgeInsets.only(bottom: 20),
+                              width: double.infinity,
+                              decoration: BoxDecoration(
+                                color: colors.surface,
+                                borderRadius: BorderRadius.circular(15),
                               ),
-                              const SizedBox(height: 20),
-                              Text(
-                                'Nombre de la finca o predio:',
-                                style: Theme.of(context).textTheme.bodyMedium,
-                              ),
-                              const SizedBox(height: 30),
-                              Text(
-                                'Dirección de la finca:',
-                                style: Theme.of(context).textTheme.bodyMedium,
-                              ),
-                              const SizedBox(height: 30),
-                              Text(
-                                'Información o presentación:',
-                                style: Theme.of(context).textTheme.bodyMedium,
-                              ),
-                              const SizedBox(height: 30),
-                              Text(
-                                'Zonas configuradas:',
-                                style: Theme.of(context).textTheme.bodyMedium,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-
-                    // Sección de mapa
-                    Expanded(
-                      flex: 1,
-                      child: Container(
-                        padding: const EdgeInsets.all(20),
-                        width: double.infinity,
-                        decoration: BoxDecoration(
-                          color: colors.surface,
-                          borderRadius: BorderRadius.circular(15),
-                        ),
-                        child: SingleChildScrollView(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Ubicación de la finca o predio',
-                                style: Theme.of(context).textTheme.titleLarge,
-                              ),
-                              const SizedBox(height: 15),
-                              Center(
-                                child: Container(
-                                  decoration: BoxDecoration(
-                                    color: colors.surface,
-                                    borderRadius: BorderRadius.circular(15),
-                                  ),
-                                  child: ClipRRect(
-                                    borderRadius: BorderRadius.circular(15),
-                                    child: Image.asset(
-                                      'assets/icon/finca.png',
-                                      fit: BoxFit.cover,
-                                      width: double.infinity,
-                                      height: 220,
+                              child: SingleChildScrollView(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Icon(
+                                      Icons.maps_home_work_sharp,
+                                      color: colors.onSurface,
+                                      size: 50,
                                     ),
-                                  ),
+                                    const SizedBox(height: 20),
+                                    Text(
+                                      'Nombre de la finca o predio:',
+                                      style: Theme.of(
+                                        context,
+                                      ).textTheme.bodyMedium,
+                                    ),
+                                    const SizedBox(height: 10),
+                                    Text(
+                                      finca.nombre,
+                                      style: Theme.of(
+                                        context,
+                                      ).textTheme.bodyLarge,
+                                    ),
+                                    const SizedBox(height: 30),
+                                    Text(
+                                      'Dirección de la finca:',
+                                      style: Theme.of(
+                                        context,
+                                      ).textTheme.bodyMedium,
+                                    ),
+                                    const SizedBox(height: 10),
+                                    Text(
+                                      finca.direccion,
+                                      style: Theme.of(
+                                        context,
+                                      ).textTheme.bodyLarge,
+                                    ),
+                                    const SizedBox(height: 30),
+                                    Text(
+                                      'Información o presentación:',
+                                      style: Theme.of(
+                                        context,
+                                      ).textTheme.bodyMedium,
+                                    ),
+                                    const SizedBox(height: 10),
+                                    Text(
+                                      finca.presentacion,
+                                      style: Theme.of(
+                                        context,
+                                      ).textTheme.bodyLarge,
+                                    ),
+                                    const SizedBox(height: 30),
+                                  ],
                                 ),
                               ),
-                            ],
+                            ),
                           ),
+
+                          // Sección de mapa (imagen estática)
+                          Expanded(
+                            flex: 1,
+                            child: Container(
+                              padding: const EdgeInsets.all(20),
+                              width: double.infinity,
+                              decoration: BoxDecoration(
+                                color: colors.surface,
+                                borderRadius: BorderRadius.circular(15),
+                              ),
+                              child: SingleChildScrollView(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Ubicación de la finca o predio',
+                                      style: Theme.of(
+                                        context,
+                                      ).textTheme.titleLarge,
+                                    ),
+                                    const SizedBox(height: 15),
+                                    Center(
+                                      child: Container(
+                                        decoration: BoxDecoration(
+                                          color: colors.surface,
+                                          borderRadius: BorderRadius.circular(
+                                            15,
+                                          ),
+                                        ),
+                                        child: ClipRRect(
+                                          borderRadius: BorderRadius.circular(
+                                            15,
+                                          ),
+                                          child: Image.asset(
+                                            'assets/icon/finca.png',
+                                            fit: BoxFit.cover,
+                                            width: double.infinity,
+                                            height: 220,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    const SizedBox(width: 60),
+
+                    // Columna lateral derecha con datos dinámicos del usuario
+                    Center(
+                      child: Expanded(
+                        flex: 2,
+                        child: Container(
+                          padding: const EdgeInsets.all(70),
+                          decoration: BoxDecoration(
+                            color: colors.surface,
+                            borderRadius: BorderRadius.circular(15),
+                          ),
+                          child: SingleChildScrollView(child: userInfoSection),
                         ),
                       ),
                     ),
+
+                    const SizedBox(width: 20),
                   ],
                 ),
-              ),
-
-              const SizedBox(width: 60),
-
-              // Columna lateral derecha con datos dinámicos del usuario
-              Center(
-                child: Expanded(
-                  flex: 2,
-                  child: Container(
-                    padding: const EdgeInsets.all(70),
-                    decoration: BoxDecoration(
-                      color: colors.surface,
-                      borderRadius: BorderRadius.circular(15),
-                    ),
-                    child: SingleChildScrollView(child: userInfoSection),
-                  ),
-                ),
-              ),
-
-              const SizedBox(width: 20),
-            ],
-          ),
+              );
+            }
+          },
         );
       },
     );
